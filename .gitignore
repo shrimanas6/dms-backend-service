@@ -24,3 +24,10 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# Build output
+frontend/dist/
+
+# Server-side secrets for the Oracle deploy (see deploy/oracle/)
+deploy/oracle/backend.env
+deploy/oracle/backup.env

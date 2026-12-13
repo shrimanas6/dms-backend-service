@@ -1,28 +1,19 @@
 /// <reference types="vite/client" />
 
-/** Payload passed to the Razorpay Checkout `handler` on a successful payment. */
-interface RazorpaySuccessResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
+// Payments need no browser SDK. Devotees pay the temple's UPI ID from their own
+// UPI app (the page builds a standard upi://pay link and QR from VITE_UPI_VPA),
+// then submit the UPI reference for the temple office to verify.
+
+interface ImportMetaEnv {
+  readonly VITE_API_URL?: string;
+  readonly VITE_SUPABASE_URL: string;
+  readonly VITE_SUPABASE_ANON_KEY: string;
+  /** The temple's UPI ID that donations are paid into, e.g. templename@okhdfcbank. */
+  readonly VITE_UPI_VPA?: string;
+  /** The account holder's name exactly as the bank shows it to payers. */
+  readonly VITE_UPI_PAYEE_NAME?: string;
 }
 
-/** Payload passed to the `payment.failed` event. */
-interface RazorpayFailureResponse {
-  error?: {
-    code?: string;
-    description?: string;
-    reason?: string;
-    step?: string;
-  };
-}
-
-interface RazorpayInstance {
-  open(): void;
-  on(event: 'payment.failed', handler: (response: RazorpayFailureResponse) => void): void;
-}
-
-interface Window {
-  /** Loaded from the checkout.js script tag in index.html. */
-  Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
 }

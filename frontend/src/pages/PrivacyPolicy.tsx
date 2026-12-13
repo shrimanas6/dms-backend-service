@@ -41,11 +41,11 @@ export function PrivacyPolicy() {
                         <p>When you register, make an online donation, or request reminders, we collect:</p>
                         <ul className="list-disc list-inside space-y-1.5 pl-2 text-gray-600">
                             <li><strong>Personal Identity:</strong> Full Name, Email Address, and Mobile Phone Number.</li>
-                            <li><strong>Transaction Details:</strong> Amount contributed, date, seva category, and Razorpay Order/Payment IDs (Stored for digital receipt issuance).</li>
+                            <li><strong>Transaction Details:</strong> Amount contributed, date and seva category (stored for digital receipt issuance and reconciliation).</li>
                             <li><strong>Preferences:</strong> Opt-in preferences for monthly seva reminders and communications.</li>
                         </ul>
                         <p className="text-sm bg-orange-50 p-4 rounded-xl border border-orange-100 text-orange-950 font-medium">
-                            🔒 <strong>Note on Payment Security:</strong> We do NOT collect or store your credit/debit card numbers, UPI PINs, CVV, or net banking passwords. All payment transactions are handled through Razorpay's PCI-DSS Level 1 compliant gateway.
+                            🔒 <strong>Note on Payment Security:</strong> Donations are made from your own UPI app. We never see or store your UPI PIN, card numbers, CVV, or net banking passwords — we only receive confirmation that a payment was made, along with its reference number and the UPI ID it came from.
                         </p>
                     </section>
 
@@ -71,7 +71,8 @@ export function PrivacyPolicy() {
                             We treat devotee records with utmost sanctity. We do <strong>NOT</strong> sell, trade, rent, or disclose devotee personal information to commercial third parties or marketing agencies. Information is shared only with:
                         </p>
                         <ul className="list-disc list-inside space-y-1.5 pl-2 text-gray-600">
-                            <li><strong>Razorpay:</strong> To process secure transactions.</li>
+                            <li><strong>Temple office staff:</strong> Authorised temple staff see your name, contact details (including your mobile number) and donation amount so they can match your payment against the temple’s bank records.</li>
+                            <li><strong>Supabase:</strong> Our database and sign-in provider, which stores your account and donation records.</li>
                             <li><strong>Twilio / SMTP Providers:</strong> To deliver requested SMS/Email receipts and notifications.</li>
                             <li><strong>Statutory Authorities:</strong> If required by Indian law or tax audit regulations.</li>
                         </ul>

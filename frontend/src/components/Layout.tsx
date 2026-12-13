@@ -12,14 +12,16 @@ import {
     Phone,
     UserPlus,
     ShieldCheck,
-    Heart,
+    ClipboardCheck,
     Flame
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useTranslation } from 'react-i18next';
 
 export function Layout({ children }: { children: React.ReactNode }) {
-    const { user, profile, signOut } = useAuth();
+    const { user, profile, signOut, isAdmin } = useAuth();
+    const { templeName } = useSiteSettings();
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
@@ -43,6 +45,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         { to: '/about', label: t('about'), icon: Info },
         { to: '/history', label: t('history'), icon: History },
         { to: '/settings', label: t('settings'), icon: Settings },
+        ...(isAdmin ? [{ to: '/admin', label: t('admin'), icon: ClipboardCheck }] : []),
     ];
 
     const publicLinks = [
@@ -85,7 +88,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                                     <Flame className="w-5 h-5 text-yellow-100" />
                                 </div>
                                 <span className="text-lg sm:text-xl font-bold bg-gradient-to-r from-orange-600 via-amber-600 to-yellow-600 bg-clip-text text-transparent group-hover:brightness-110 transition whitespace-nowrap">
-                                    {t('templeName')}
+                                    {templeName}
                                 </span>
                             </Link>
 
@@ -225,7 +228,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                                     🕉️
                                 </div>
                                 <span className="font-bold text-base text-amber-400">
-                                    {t('templeName')}
+                                    {templeName}
                                 </span>
                             </div>
                             <p className="text-xs text-gray-400 leading-relaxed">
@@ -265,7 +268,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                             </ul>
                         </div>
 
-                        {/* Col 3: Legal & Razorpay Compliance */}
+                        {/* Col 3: Legal & payment-provider compliance */}
                         <div className="space-y-3">
                             <h4 className="text-sm font-semibold text-white uppercase tracking-wider">
                                 {t('legalPolicies')}

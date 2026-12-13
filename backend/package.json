@@ -6,7 +6,8 @@
     "type": "module",
     "scripts": {
         "start": "node server/index.js",
-        "dev": "node --watch server/index.js"
+        "dev": "node --watch server/index.js",
+        "test": "vitest --run"
     },
     "dependencies": {
         "@supabase/supabase-js": "^2.112.3",
@@ -15,7 +16,12 @@
         "dotenv": "^16.4.5",
         "express": "^4.19.2",
         "nodemailer": "^7.0.12",
-        "razorpay": "^2.9.4",
+        "pdfkit": "^0.21.0",
+        "resend": "^6.25.0",
         "twilio": "^5.11.2"
+    },
+    "devDependencies": {
+        "fast-check": "^4.9.0",
+        "vitest": "^4.1.11"
     }
 }

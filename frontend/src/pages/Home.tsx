@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import {
     Heart,
     Clock,
@@ -17,6 +18,7 @@ import {
 export function Home() {
     const { t } = useTranslation();
     const { user } = useAuth();
+    const { templeName } = useSiteSettings();
 
     return (
         <Layout>
@@ -27,11 +29,11 @@ export function Home() {
                     <div className="relative max-w-4xl mx-auto px-6 py-16 sm:py-24 text-center space-y-6">
                         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-orange-200 text-sm font-medium">
                             <Flame className="w-4 h-4 text-amber-300 animate-pulse" />
-                            <span>{t('templeName')}</span>
+                            <span>{templeName}</span>
                         </div>
 
                         <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
-                            {t('heroTitle')}
+                            {templeName}
                         </h1>
 
                         <p className="text-lg sm:text-xl text-orange-100 max-w-2xl mx-auto leading-relaxed">
@@ -182,7 +184,7 @@ export function Home() {
                     <div className="p-6 rounded-2xl bg-white/70 border border-orange-100">
                         <ShieldCheck className="w-8 h-8 text-green-600 mx-auto mb-2" />
                         <h4 className="font-bold text-gray-800 mb-1">{t('securedBy')}</h4>
-                        <p className="text-xs text-gray-500">256-Bit SSL Encrypted & Direct Settlement</p>
+                        <p className="text-xs text-gray-500">{t('securedByDesc')}</p>
                     </div>
                     <div className="p-6 rounded-2xl bg-white/70 border border-orange-100">
                         <Sparkles className="w-8 h-8 text-amber-500 mx-auto mb-2" />

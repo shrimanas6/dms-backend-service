@@ -1,38 +1,48 @@
+# FALLBACK ONLY. Production runs on the Oracle server - see deploy/deployment-plan.md.
+#
+# Kept so the backend can be moved back to Render's free plan in an emergency.
+# Two things to know before using it:
+#   - Render's free plan blocks outbound SMTP (ports 25, 465 and 587) since
+#     September 2025, so Gmail/Nodemailer cannot send. Use Resend instead:
+#     NOTIFY_EMAIL_PROVIDER=resend with RESEND_API_KEY and RESEND_FROM.
+#   - The instance sleeps after 15 minutes without traffic and takes about a
+#     minute to wake, so the first devotee after a quiet spell waits.
 services:
   - type: web
     name: temple-backend
     env: node
     region: singapore
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: RAZORPAY_KEY_ID
-        sync: false
-      - key: RAZORPAY_KEY_SECRET
-        sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
+      - key: FRONTEND_URL
         sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: 587
-      - key: SMTP_USER
+      - key: TEMPLE_ADMIN_EMAIL
         sync: false
-      - key: SMTP_PASS
+      # Email: Resend, because SMTP is blocked on Render's free plan.
+      - key: NOTIFY_EMAIL_PROVIDER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      # SMS. A channel whose PRIMARY provider is unconfigured is disabled at
+      # boot; Twilio is only reachable as a fallback for fast2sms.
+      - key: NOTIFY_SMS_PROVIDER
+        value: twilio
+      - key: FAST2SMS_API_KEY
         sync: false
       - key: TWILIO_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN
         sync: false
       - key: TWILIO_PHONE
-        sync: false
-      - key: FRONTEND_URL
         sync: false

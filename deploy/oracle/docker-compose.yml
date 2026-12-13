@@ -1,0 +1,42 @@
+# Temple backend on the Oracle Always Free server.
+#
+# Runs next to the karmaphala services and shares their Caddy, which reaches this
+# container by name over the external `web` network. Nothing is published on a
+# public port; Caddy terminates HTTPS for api.<temple-domain>.
+#
+# First time on the server:
+#   docker network create web        # skip if karmaphala already created it
+#   cp backend/.env.example deploy/oracle/backend.env   # then fill it in
+#   deploy/oracle/deploy.sh
+#
+# See deploy/deployment-plan.md, section "Backend: one more container".
+
+name: temple
+
+services:
+  temple-backend:
+    build:
+      context: ../../backend
+    container_name: temple-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend.env
+    environment:
+      NODE_ENV: production
+      PORT: "3055"
+      HOST: 0.0.0.0
+    networks:
+      - web
+    # A small Express app idles around 60-90 MB. The cap keeps a leak here from
+    # starving the karmaphala services on the same 12 GB server.
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  web:
+    external: true

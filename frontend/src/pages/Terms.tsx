@@ -54,10 +54,10 @@ export function Terms() {
                     <section className="space-y-3">
                         <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 text-orange-700">
                             <Shield className="w-5 h-5" />
-                            3. Payment Gateway & Security
+                            3. Payments & Security
                         </h2>
                         <p>
-                            Online payments are securely processed through <strong>Razorpay Payment Gateway</strong> using 256-bit SSL encryption. The temple trust does not store or access your credit/debit card numbers, CVV, or banking passwords. Devotees are responsible for ensuring that they provide accurate bank account/UPI credentials when making a transaction.
+                            Donations are made over <strong>UPI</strong>, directly from your own UPI app into the temple’s UPI account. No payment gateway is involved. After paying, you tap “I have paid” on the website; the temple office then finds the payment in the temple’s bank records using your name, mobile number and the amount, and marks the donation as verified, usually within a few working days. Until then it appears in your history as awaiting verification. The temple never stores or accesses your UPI PIN, card numbers, CVV, or banking passwords. Devotees are responsible for confirming the payee and amount shown in their UPI app before approving a transaction, and for paying the exact amount they chose on the website.
                         </p>
                     </section>
 

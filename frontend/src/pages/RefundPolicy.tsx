@@ -61,12 +61,12 @@ export function RefundPolicy() {
                         </p>
                         <div className="bg-orange-50 p-5 rounded-2xl border border-orange-100 text-sm space-y-1 text-gray-800">
                             <p><strong>1. Devotee Name & Mobile Number</strong></p>
-                            <p><strong>2. Razorpay Payment ID</strong> (e.g. <code>pay_XXXXXXXXXX</code>)</p>
+                            <p><strong>2. UPI Reference / UTR Number</strong> (the 12-digit number shown in your UPI app)</p>
                             <p><strong>3. Date & Time of Transaction</strong></p>
                             <p><strong>4. Proof of bank debit / screenshot</strong></p>
                         </div>
                         <p className="pt-2">
-                            Send the details to our official email: <strong>info@ballamanjatemple.org</strong> with the subject <em>"Payment Dispute - [Payment ID]"</em>.
+                            Send the details to our official email: <strong>info@ballamanjatemple.org</strong> with the subject <em>"Payment Dispute - [UTR Number]"</em>.
                         </p>
                     </section>
 
@@ -76,7 +76,7 @@ export function RefundPolicy() {
                             4. Refund Processing Timeframe
                         </h2>
                         <p>
-                            Upon verification, approved refunds will be credited back directly to the original payment source (same UPI account, Debit Card, or Bank Account used during payment) via the <strong>Razorpay Payment Gateway</strong> within <strong>5 to 7 business days</strong>, subject to your bank’s processing timelines.
+                            Donations are collected directly into the temple’s UPI account, so there is no payment gateway to reverse a charge automatically. Upon verification, an approved refund is sent back <strong>manually by the temple office</strong> as a UPI transfer to the same UPI ID the donation came from, normally within <strong>5 to 7 business days</strong>. Because refunds are issued by hand rather than by an automated gateway, please include the UTR so we can match your payment.
                         </p>
                     </section>
 

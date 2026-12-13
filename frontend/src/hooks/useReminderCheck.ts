@@ -2,9 +2,19 @@ import { useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
-import { API_URL } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import dayjs from 'dayjs';
 
+/**
+ * Monthly donation reminder.
+ *
+ * Decides *whether* a reminder is due (30 days since the last paid donation,
+ * 7-day cooldown, notifications enabled) and then asks the backend to send it.
+ *
+ * Everything about WHO is notified and on WHICH channels is decided server-side
+ * from the access token - this hook deliberately sends no name, email or phone.
+ * The backend ignores body identity anyway (Requirement 9.5).
+ */
 export function useReminderCheck() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -41,47 +51,48 @@ export function useReminderCheck() {
         const now = dayjs();
         const daysSinceLastDonation = now.diff(lastDonationDate, 'day');
 
-        if (daysSinceLastDonation >= 30) {
-          const lastReminderSent = settings.last_reminder_sent
-            ? dayjs(settings.last_reminder_sent)
-            : null;
-
-          const shouldShowReminder =
-            !lastReminderSent || now.diff(lastReminderSent, 'day') >= 7;
-
-          if (shouldShowReminder) {
-            // Fetch profile for name and phone
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('name, phone')
-              .eq('id', user.id)
-              .maybeSingle();
-
-            showToast(
-              'It has been a month since your last donation. A reminder has been sent to your email/mobile.',
-              'info'
-            );
-
-            // Trigger backend reminder
-            fetch(`${API_URL}/api/send-reminder`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                name: profile?.name || 'Devotee',
-                email: user.email,
-                phone: settings.sms_enabled ? profile?.phone : null,
-                daysSinceLastDonation
-              })
-            }).catch(err => console.error('Failed to trigger backend reminder:', err));
-
-            await supabase
-              .from('user_settings')
-              .update({ last_reminder_sent: now.toISOString() })
-              .eq('user_id', user.id);
-          }
+        if (daysSinceLastDonation < 30) {
+          return;
         }
+
+        const lastReminderSent = settings.last_reminder_sent
+          ? dayjs(settings.last_reminder_sent)
+          : null;
+
+        const shouldSendReminder =
+          !lastReminderSent || now.diff(lastReminderSent, 'day') >= 7;
+
+        if (!shouldSendReminder) {
+          return;
+        }
+
+        // Send FIRST, then stamp the cooldown.
+        //
+        // The old order was the other way round: it wrote last_reminder_sent
+        // unconditionally, so a failed send (an expired session, a provider
+        // outage) silently burned the devotee's next 7 days of eligibility. Now
+        // a failure leaves the cooldown untouched and tomorrow's check retries.
+        await api.sendReminder();
+
+        await supabase
+          .from('user_settings')
+          .update({ last_reminder_sent: now.toISOString() })
+          .eq('user_id', user.id);
+
+        // Only claim a reminder was sent once the server says it was.
+        showToast(
+          'It has been a month since your last donation. A reminder has been sent to your email/mobile.',
+          'info'
+        );
       } catch (error) {
-        console.error('Error checking reminder:', error);
+        // Reminders are ambient, not something the devotee asked for, so a
+        // failure is logged rather than shown as an error toast. The cooldown
+        // was not written, so the next check will try again.
+        if (error instanceof ApiError) {
+          console.error(`Reminder send failed (${error.status}${error.code ? ` ${error.code}` : ''}):`, error.message);
+        } else {
+          console.error('Error checking reminder:', error);
+        }
       }
     };
 

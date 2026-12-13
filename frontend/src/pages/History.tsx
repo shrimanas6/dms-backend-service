@@ -1,24 +1,47 @@
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/Layout';
+import { DonationStatusBadge } from '../components/DonationStatusBadge';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
-import { Receipt, Calendar, IndianRupee } from 'lucide-react';
+import { api } from '../lib/api';
+import { Receipt, Calendar, IndianRupee, Download, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 
 interface Donation {
   id: string;
   amount: number;
-  transaction_id: string;
-  notes: string | null;
+  status: string;
+  /** The Razorpay payment id on older donations; null on manual UPI ones. */
+  transaction_id: string | null;
   created_at: string;
+  /** Only on UPI donations submitted before devotees stopped entering the UTR. */
+  utr_number: string | null;
+  rejection_reason: string | null;
+  /** Issued when the temple office verifies the donation, e.g. SBT/2026-27/00001. */
+  receipt_number: string | null;
+}
+
+/** Statuses a devotee sees. 'created' and 'failed' are abandoned Razorpay attempts. */
+const VISIBLE_STATUSES = ['pending', 'paid', 'rejected', 'refunded'];
+
+/**
+ * The reference a devotee can look up in their own UPI app or bank statement:
+ * the UTR they typed for an older UPI donation, or the Razorpay payment id that
+ * transaction_id holds. Newer UPI donations have neither.
+ */
+function donationReference(donation: Donation): string | null {
+  return donation.utr_number ?? donation.transaction_id;
 }
 
 export function History() {
   const { user } = useAuth();
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [donations, setDonations] = useState<Donation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -30,9 +53,9 @@ export function History() {
     try {
       const { data, error } = await supabase
         .from('donations')
-        .select('*')
+        .select('id, amount, status, transaction_id, created_at, utr_number, rejection_reason, receipt_number')
         .eq('user_id', user!.id)
-        .eq('status', 'paid')
+        .in('status', VISIBLE_STATUSES)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -44,7 +67,30 @@ export function History() {
     }
   };
 
-  const totalAmount = donations.reduce((sum, d) => sum + Number(d.amount), 0);
+  // Only verified donations count towards the total.
+  const totalAmount = donations
+    .filter((d) => d.status === 'paid')
+    .reduce((sum, d) => sum + Number(d.amount), 0);
+
+  const handleDownload = async (donation: Donation) => {
+    setDownloadingId(donation.id);
+    try {
+      const { blob, filename } = await api.downloadReceipt(donation.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Receipt download failed:', error);
+      showToast(t('receiptDownloadFailed'), 'error');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   return (
     <Layout>
@@ -72,7 +118,13 @@ export function History() {
                       {t('dateTime')}
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
-                      {t('transactionId')}
+                      {t('upiReference')}
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                      {t('receipt')}
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                      {t('status')}
                     </th>
                     <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">
                       {t('amount')}
@@ -98,17 +150,52 @@ export function History() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <Receipt className="w-4 h-4 text-gray-400" />
-                          <span className="font-mono text-sm text-gray-600">
-                            {donation.transaction_id}
-                          </span>
-                        </div>
+                        {donationReference(donation) ? (
+                          <div className="flex items-center gap-2">
+                            <Receipt className="w-4 h-4 text-gray-400" />
+                            <span className="font-mono text-sm text-gray-600 break-all">
+                              {donationReference(donation)}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-gray-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4">
+                        {donation.status === 'paid' && donation.receipt_number ? (
+                          <div className="flex flex-col items-start gap-1.5">
+                            <span className="font-mono text-sm text-gray-700 whitespace-nowrap">
+                              {donation.receipt_number}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(donation)}
+                              disabled={downloadingId === donation.id}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-orange-200 bg-white text-xs font-semibold text-orange-600 hover:bg-orange-50 disabled:opacity-50 transition-colors"
+                              aria-label={`${t('downloadReceipt')} ${donation.receipt_number}`}
+                            >
+                              {downloadingId === donation.id
+                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                : <Download className="w-3.5 h-3.5" />}
+                              {t('downloadReceipt')}
+                            </button>
+                          </div>
+                        ) : donation.status === 'pending' ? (
+                          <span className="text-xs text-gray-400">{t('receiptPending')}</span>
+                        ) : (
+                          <span className="text-gray-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4">
+                        <DonationStatusBadge status={donation.status} />
+                        {donation.status === 'rejected' && donation.rejection_reason && (
+                          <p className="mt-1 text-xs text-red-600 max-w-xs">{donation.rejection_reason}</p>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <IndianRupee className="w-4 h-4 text-green-600" />
-                          <span className="text-lg font-semibold text-green-600">
+                          <IndianRupee className={`w-4 h-4 ${donation.status === 'paid' ? 'text-green-600' : 'text-gray-400'}`} />
+                          <span className={`text-lg font-semibold ${donation.status === 'paid' ? 'text-green-600' : 'text-gray-500'}`}>
                             {Number(donation.amount).toFixed(2)}
                           </span>
                         </div>

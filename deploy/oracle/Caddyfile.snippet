@@ -1,0 +1,22 @@
+# Add this site block to the Caddyfile that already serves karmaphala, then
+# reload Caddy:  docker exec <caddy-container> caddy reload --config /etc/caddy/Caddyfile
+#
+# Replace api.example.org with the temple's API hostname. Its DNS A record must
+# point at the Oracle server's public IP (in Cloudflare: "DNS only", grey cloud,
+# so Caddy can complete the Let's Encrypt HTTP challenge).
+#
+# `temple-backend` resolves because both Caddy and the temple container are on
+# the external `web` Docker network. If Caddy runs directly on the host instead
+# of in Docker, add `ports: ["127.0.0.1:3055:3055"]` to the compose file and
+# use `reverse_proxy 127.0.0.1:3055` below.
+
+api.example.org {
+	encode gzip
+	reverse_proxy temple-backend:3055
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}

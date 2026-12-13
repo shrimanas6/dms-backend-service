@@ -3,9 +3,28 @@ import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
-import { API_URL } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { Bell, BellOff, Save, Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+/**
+ * Countries offered in the reminder-routing selector.
+ *
+ * "India" is what the backend classifier matches on (case-insensitively) to
+ * route a devotee to SMS as well as email. Every other value routes to email
+ * only, so the list only has to cover the temple's actual diaspora plus an
+ * "Other" catch-all - it is not meant to be an exhaustive ISO list.
+ */
+const COUNTRY_OPTIONS = [
+  'India',
+  'United States',
+  'United Kingdom',
+  'United Arab Emirates',
+  'Singapore',
+  'Australia',
+  'Canada',
+  'Other',
+];
 
 export function Settings() {
   const { user, profile } = useAuth();
@@ -14,6 +33,7 @@ export function Settings() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [smsEnabled, setSmsEnabled] = useState(false);
   const [phone, setPhone] = useState('');
+  const [country, setCountry] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sendingTest, setSendingTest] = useState<'email' | 'sms' | null>(null);
@@ -42,6 +62,10 @@ export function Settings() {
       if (profile?.phone) {
         setPhone(profile.phone);
       }
+
+      if (profile?.country) {
+        setCountry(profile.country);
+      }
     } catch (error) {
       console.error('Error loading settings:', error);
     } finally {
@@ -49,63 +73,93 @@ export function Settings() {
     }
   };
 
+  /** Writes the form to Supabase. Throws on failure; shows no toast. */
+  const persistSettings = async () => {
+    const { error: settingsError } = await supabase
+      .from('user_settings')
+      .update({
+        notifications_enabled: notificationsEnabled,
+        sms_enabled: smsEnabled
+      })
+      .eq('user_id', user!.id);
+
+    if (settingsError) throw settingsError;
+
+    const { error: profileError } = await supabase
+      .from('profiles')
+      // An unset country is stored as NULL, not '', so the backend classifier
+      // falls through to its phone-number rules instead of treating the empty
+      // string as "not India".
+      .update({ phone, country: country || null })
+      .eq('id', user!.id);
+
+    if (profileError) throw profileError;
+  };
+
   const handleSave = async () => {
     setSaving(true);
 
     try {
-      const { error: settingsError } = await supabase
-        .from('user_settings')
-        .update({
-          notifications_enabled: notificationsEnabled,
-          sms_enabled: smsEnabled
-        })
-        .eq('user_id', user!.id);
-
-      if (settingsError) throw settingsError;
-
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ phone })
-        .eq('id', user!.id);
-
-      if (profileError) throw profileError;
-
+      await persistSettings();
       showToast(t('settingsSaved'), 'success');
     } catch (error) {
+      console.error('Error saving settings:', error);
       showToast(t('settingsSaveFailed'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
+  /**
+   * Why a channel could not be delivered, in words the devotee can act on.
+   * The backend returns these codes in `error.reason`.
+   */
+  const testSkipReason = (reason: unknown): string | null => {
+    switch (reason) {
+      case 'notifications_disabled':
+        return t('testSkipNotificationsOff');
+      case 'sms_disabled':
+        return t('testSkipSmsOff');
+      case 'international_recipient':
+        return t('testSkipInternational');
+      case 'invalid_phone_number':
+        return t('testSkipBadPhone');
+      case 'invalid_email_address':
+        return t('testSkipBadEmail');
+      case 'sms_provider_disabled':
+      case 'email_provider_disabled':
+        return t('testSkipProviderOff');
+      default:
+        return null;
+    }
+  };
+
   const sendTestNotification = async (type: 'email' | 'sms') => {
     setSendingTest(type);
     try {
-      const response = await fetch(`${API_URL}/api/test-${type}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: user?.email,
-          phone: phone,
-          name: profile?.name || 'Devotee'
-        })
-      });
+      // Save first: the backend sends to the values stored on the profile, not
+      // to anything in the request body, so an unsaved phone or country would
+      // otherwise make the test contradict what is on screen.
+      await persistSettings();
 
-      const data = await response.json();
+      const data = type === 'email' ? await api.testEmail() : await api.testSMS();
 
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to send test notification');
-      }
-
-      // Show success message with additional info
-      if (data.mock) {
-        showToast(t('testSentMock', { type, dest: type === 'email' ? 'server console' : 'server console' }), 'success');
-      } else {
-        showToast(t('testSentSuccess', { type, dest: type === 'email' ? 'inbox' : 'phone' }), 'success');
-      }
-    } catch (error: any) {
+      showToast(
+        t('testSentSuccess', { type, dest: type === 'email' ? 'inbox' : 'phone' }),
+        'success'
+      );
+      console.log(`Test ${type} handled by transport:`, data.transport);
+    } catch (error) {
       console.error(`Test ${type} error:`, error);
-      showToast(error.message || t('testFailed', { type }), 'error');
+
+      const explained =
+        error instanceof ApiError ? testSkipReason(error.details?.reason) : null;
+
+      showToast(
+        explained ||
+        (error instanceof ApiError ? error.message : t('testFailed', { type })),
+        'error'
+      );
     } finally {
       setSendingTest(null);
     }
@@ -230,10 +284,11 @@ export function Settings() {
               </div>
 
               <div className="space-y-4">
-                <label className="block text-sm font-medium text-gray-700">
+                <label htmlFor="settings-phone" className="block text-sm font-medium text-gray-700">
                   {t('phoneNumber')}
                 </label>
                 <input
+                  id="settings-phone"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -241,6 +296,26 @@ export function Settings() {
                   placeholder={t('enterPhone')}
                   maxLength={10}
                 />
+              </div>
+
+              <div className="space-y-4">
+                <label htmlFor="settings-country" className="block text-sm font-medium text-gray-700">
+                  {t('country')}
+                </label>
+                <select
+                  id="settings-country"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-500 transition-all"
+                >
+                  <option value="">{t('countryUnset')}</option>
+                  {COUNTRY_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-sm text-gray-600">{t('countryDesc')}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
